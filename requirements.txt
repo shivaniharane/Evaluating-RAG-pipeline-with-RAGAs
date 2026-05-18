@@ -1,0 +1,314 @@
+# ============================================================
+# Evaluating RAG Pipelines with RAGAS
+# Requirements File
+# ============================================================
+# Install all dependencies with:
+#   pip install -U langchain langchain-core langchain-community langchain-cohere \
+#                  langchain-openai langchain-text-splitters cohere pydantic \
+#                  ragas pdfminer.six chromadb
+#
+# For Google Colab, run in a notebook cell:
+#   !pip install -U langchain langchain-core langchain-community langchain-cohere \
+#                   langchain-openai langchain-text-splitters cohere pydantic \
+#                   ragas pdfminer.six chromadb
+#
+# Python version required: >= 3.10
+#
+# TWO API KEYS REQUIRED:
+#   COHERE_API_KEY  → https://dashboard.cohere.com (free trial: 20 calls/month)
+#   OPENAI_API_KEY  → https://platform.openai.com/api-keys (used by RAGAS evaluator)
+# ============================================================
+
+# --------------------------
+# Core: LangChain Framework
+# --------------------------
+langchain>=0.2.0                # Core LangChain — LCEL, prompt templates, parsers
+                                # Provides:
+                                # - ChatPromptTemplate
+                                # - StrOutputParser
+                                # - RunnableParallel, RunnablePassthrough
+                                # - LCEL pipe (|) operator
+
+langchain-core>=0.2.0           # Core LangChain abstractions
+                                # - Document, BaseMessage, HumanMessage
+                                # - Base classes for runnables and tools
+
+langchain-community>=0.2.0      # Community integrations
+                                # - Chroma (vectorstore integration with ChromaDB)
+
+langchain-text-splitters>=0.2.0 # Text chunking utilities
+                                # - RecursiveCharacterTextSplitter
+                                #   chunk_size=2048, chunk_overlap=512
+
+# --------------------------
+# RAG Generation LLM: Cohere
+# --------------------------
+langchain-cohere>=0.1.0         # LangChain integration for Cohere
+                                # Provides:
+                                # - ChatCohere: LLM for RAG answer generation
+                                #   model="command-r-plus-08-2024", temperature=0
+                                # - CohereEmbeddings: text→vector conversion
+                                #   model="embed-english-v3.0" (1024-dim)
+                                #
+                                # ⚠️ DEPRECATED MODELS — DO NOT USE:
+                                # command-r-plus  → removed Sept 15, 2025
+                                # command-r       → removed Sept 15, 2025
+                                # USE INSTEAD:
+                                # command-r-plus-08-2024  (used in this project)
+                                # command-r-08-2024       (standard)
+                                # command-r7b-12-2024     (lightweight, saves trial)
+                                # command-a-03-2025       (latest flagship)
+
+cohere>=5.0.0                   # Cohere Python SDK (required by langchain-cohere)
+                                # Free trial: 20 calls/month on trial endpoints
+
+# --------------------------
+# Evaluator LLM: OpenAI
+# --------------------------
+langchain-openai>=0.1.0         # LangChain's OpenAI integration
+                                # Provides: ChatOpenAI(model="gpt-4o-mini")
+                                # Used ONLY by RAGAS evaluator (not by RAG chain)
+                                # Wrapped with: LangchainLLMWrapper(open_ai_llm)
+
+openai>=1.30.0                  # OpenAI Python SDK (required by langchain-openai)
+
+# --------------------------
+# Vector Database: ChromaDB
+# --------------------------
+chromadb>=0.5.0                 # Embedded persistent vector database
+                                # No server required — runs as local file
+                                # persist_directory="/content/chroma_db"
+                                # Used for: storing + searching embedded PDF chunks
+                                # Methods used:
+                                # - Chroma.from_documents() → index chunks
+                                # - Chroma(persist_directory) → reload
+                                # - vectordb.similarity_search(query) → raw chunks for RAGAS contexts
+                                # - vectordb.as_retriever() → for chain context retrieval
+
+# --------------------------
+# PDF Processing
+# --------------------------
+pdfminer.six>=20221105          # PDF text extraction
+                                # from pdfminer.high_level import extract_text
+                                # Handles: multi-column academic PDFs
+                                # Used for: Transformers paper + YOLO paper extraction
+
+# --------------------------
+# RAG Evaluation: RAGAS
+# --------------------------
+ragas>=0.2.0                    # RAG evaluation framework — CORE of this project
+                                # Provides:
+                                #
+                                # Metrics used in this project:
+                                # - LLMContextRecall: retrieval quality
+                                #   Input: contexts + ground_truth
+                                #   Measures: % of ground truth claims covered by retrieved chunks
+                                #
+                                # - Faithfulness: hallucination detection
+                                #   Input: answer + contexts
+                                #   Measures: % of answer claims supported by context
+                                #
+                                # - FactualCorrectness: factual accuracy
+                                #   Input: answer + ground_truth
+                                #   Measures: F1 of claim entailment vs ground truth
+                                #
+                                # Other available metrics (not used but available):
+                                # - AnswerRelevancy: is answer on-topic?
+                                # - ContextPrecision: are retrieved chunks relevant?
+                                # - ContextRecall: are all relevant chunks retrieved?
+                                # - NoiseSensitivity: robust to irrelevant context?
+                                #
+                                # Utilities:
+                                # - ragas.evaluate(): runs all metrics on dataset
+                                # - ragas.llms.LangchainLLMWrapper: adapts LangChain LLMs
+                                # - ragas.testset.TestsetGenerator: auto-generates Q&A pairs
+
+# --------------------------
+# Dataset Format: HuggingFace
+# --------------------------
+datasets>=2.0.0                 # HuggingFace datasets library
+                                # Required by RAGAS for evaluation dataset format
+                                # Usage: Dataset.from_list(list_of_dicts)
+                                # RAGAS.evaluate() requires HuggingFace Dataset object
+                                # NOT a pandas DataFrame or plain Python list
+
+# --------------------------
+# Data Processing
+# --------------------------
+pandas>=2.0.0                   # DataFrame for displaying RAGAS results
+                                # Usage: result.to_pandas() → display(df.head())
+
+# --------------------------
+# Data Validation
+# --------------------------
+pydantic>=2.0.0                 # Required by LangChain for schema validation
+
+# --------------------------
+# Local Environment Support
+# --------------------------
+python-dotenv>=1.0.0            # Load API keys from .env file (local development)
+                                # Not needed in Google Colab — use Secrets panel
+
+# ============================================================
+# Optional: Additional RAGAS Metrics
+# ============================================================
+# All available with the same ragas>=0.2.0 install:
+
+# from ragas.metrics import AnswerRelevancy
+#   Measures: Does the answer actually address the question?
+#   Input: answer + question
+#   Range: 0 (off-topic) to 1 (highly relevant)
+
+# from ragas.metrics import ContextPrecision
+#   Measures: Are the retrieved chunks actually relevant to answering?
+#   Input: contexts + ground_truth + question
+#   Range: 0 (irrelevant chunks) to 1 (all chunks highly relevant)
+
+# from ragas.metrics import ContextRecall
+#   Measures: Were all relevant chunks retrieved?
+#   Input: contexts + ground_truth
+#   Similar to LLMContextRecall but uses different methodology
+
+# from ragas.metrics import NoiseSensitivity
+#   Measures: Does model output degrade with irrelevant context added?
+#   Important for robust RAG systems
+
+# ============================================================
+# Optional: RAGAS TestsetGenerator (auto-generate evaluation data)
+# ============================================================
+# ragas already provides TestsetGenerator — no extra install needed
+# from ragas.testset import TestsetGenerator
+#
+# Usage:
+#   generator = TestsetGenerator.from_langchain(
+#       llm=ChatOpenAI(model="gpt-4o-mini"),
+#       embedding_model=OpenAIEmbeddings()
+#   )
+#   testset = generator.generate_with_langchain_docs(documents, test_size=20)
+#
+# Requires: langchain-openai (already listed above)
+
+# ============================================================
+# Optional: Alternative LLM Providers
+# ============================================================
+
+# For RAG Generation (replace Cohere):
+# langchain-anthropic>=0.1.0    # Anthropic Claude
+                                # ChatAnthropic(model="claude-3-haiku-20240307")
+
+# langchain-ollama>=0.1.0       # Ollama — free, local LLMs, no API key
+                                # ChatOllama(model="llama3")
+
+# For RAGAS Evaluator (replace OpenAI):
+# Use Cohere itself as evaluator:
+# evaluator_llm = LangchainLLMWrapper(ChatCohere(model="command-r-plus-08-2024"))
+# This eliminates the OpenAI API key requirement
+
+# ============================================================
+# Optional: Alternative Embeddings (replace Cohere)
+# ============================================================
+
+# langchain-huggingface>=0.0.3   # Free local embeddings
+                                 # HuggingFaceEmbeddings(model_name="BAAI/bge-small-en-v1.5")
+                                 # No API key required — runs locally
+
+# sentence-transformers>=2.7.0   # Required for HuggingFace embedding models locally
+
+# ============================================================
+# Optional: Visualization
+# ============================================================
+
+# matplotlib>=3.8.0              # Plot RAGAS scores as bar charts, line graphs
+# seaborn>=0.13.0                # Statistical heatmaps for per-question scores
+
+# ============================================================
+# Optional: Persistent Storage
+# ============================================================
+# ChromaDB defaults to /content/chroma_db (ephemeral in Colab).
+# For production persistent storage:
+
+# chroma-cloud>=0.5.0            # Managed ChromaDB cloud (paid)
+
+# Alternative vector databases with LangChain integration:
+# pinecone-client>=3.0.0         # Pinecone managed cloud vector DB
+# qdrant-client>=1.7.0           # Qdrant (self-hostable)
+
+# ============================================================
+# Optional: Enhanced PDF Processing
+# ============================================================
+
+# pypdf>=4.0.0                   # Alternative PDF parser (handles more formats)
+# pymupdf>=1.24.0                # Fastest PDF parser (fitz); handles scanned PDFs
+
+# unstructured>=0.14.0           # Advanced document parsing
+                                 # Better handling of tables, multi-column layouts
+
+# ============================================================
+# NOTES FOR DEVELOPERS
+# ============================================================
+#
+# 1. RAGAS DATASET FORMAT IS STRICT
+#    RAGAS requires a HuggingFace Dataset (not pandas DataFrame, not list).
+#    Required fields:
+#      "question"     → str  (the query)
+#      "contexts"     → list[str]  (retrieved chunks as strings)
+#      "answer"       → str  (LLM-generated response)
+#      "ground_truth" → str  (human reference answer)
+#    Missing ANY field raises ValueError. Extra fields are ignored.
+#    Always use: evaluation_dataset = Dataset.from_list(dataset)
+#
+# 2. LangchainLLMWrapper IS MANDATORY
+#    RAGAS uses its own LLM interface internally.
+#    To use LangChain LLMs with RAGAS you MUST wrap them:
+#      from ragas.llms import LangchainLLMWrapper
+#      evaluator_llm = LangchainLLMWrapper(ChatOpenAI(model="gpt-4o-mini"))
+#    Passing ChatOpenAI directly to ragas.evaluate() raises TypeError.
+#
+# 3. DOUBLE RETRIEVAL PER QUESTION (by design)
+#    The notebook calls vectordb.similarity_search(query) explicitly
+#    to populate the "contexts" field for RAGAS.
+#    This is IN ADDITION to the retrieval inside chain.invoke().
+#    Total: 2 Cohere embedding API calls per question.
+#    Optimization: extract retrieved docs from chain intermediate steps
+#    to avoid the second call.
+#
+# 4. COHERE TRIAL KEY LIMITS
+#    Free trial key: 20 API calls/month on trial endpoints.
+#    This project uses Cohere for:
+#    - Embedding N chunks per PDF during indexing (~60-100 calls)
+#    - Embedding each query during retrieval (~2 calls per question)
+#    - Generating each answer (~2 calls per question)
+#    Recommendation: Use a paid Cohere key or command-r7b-12-2024
+#    (more lightweight, uses fewer tokens per call).
+#
+# 5. CHROMADB IN GOOGLE COLAB
+#    /content/chroma_db is deleted when Colab session disconnects.
+#    First run: slow (embeds all chunks via API)
+#    Subsequent runs in SAME session: fast (loads from disk)
+#    New Colab session: must re-index from scratch
+#    Fix: mount Google Drive, set persist_directory to Drive path.
+#
+# 6. RAGAS EVALUATION COST ESTIMATE
+#    Each metric call = 1-3 GPT-4o-mini API calls (for claim extraction,
+#    entailment checking, scoring)
+#    2 questions × 3 metrics × ~2 calls = ~12 OpenAI API calls
+#    Estimated cost: <$0.01 for this demo
+#    At scale (100 questions × 5 metrics): ~$0.50-$2.00
+#
+# 7. COHERE MODEL VERSIONS — ALWAYS USE DATED VERSIONS
+#    command-r-plus       → REMOVED September 15, 2025
+#    command-r            → REMOVED September 15, 2025
+#    Safe current models:
+#      command-r-plus-08-2024  ← used in this project
+#      command-r-08-2024
+#      command-r7b-12-2024
+#      command-a-03-2025
+#    Always check: https://docs.cohere.com/docs/models#command
+#
+# 8. WHY SEPARATE EVALUATOR LLM
+#    Using Cohere (same as generator) as RAGAS evaluator creates
+#    self-evaluation bias — models rate their own outputs more favorably.
+#    Using an independent OpenAI GPT-4o-mini as judge gives more
+#    objective, unbiased evaluation scores. If cost is a concern,
+#    Cohere can be used as evaluator but scores may be inflated.
+# ============================================================
